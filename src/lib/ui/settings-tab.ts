@@ -6,6 +6,7 @@ import {
 	getAccessToken,
 	revokeAccessToken,
 } from "../oauth.ts";
+import { isRequestTimeoutError } from "../obsidian-fetch-adapter.ts";
 
 export class TodoisterSettingTab extends PluginSettingTab {
 	plugin: TodoisterPlugin;
@@ -39,9 +40,13 @@ export class TodoisterSettingTab extends PluginSettingTab {
 			.setDesc("Loading...");
 
 		this.#unsubscribeFromUserInfo = this.plugin.userInfoObserver?.subscribe(
-			({ status, data }) => {
+			({ status, data, error }) => {
 				if (status === "success" && data) {
 					setting.setDesc(`${data.fullName} (${data.email})`);
+				} else if (isRequestTimeoutError(error)) {
+					setting.setDesc(
+						"Todoist is not responding. Reopen settings to try again.",
+					);
 				} else if (status === "error") {
 					this.plugin.oauthAccessToken = undefined;
 				}

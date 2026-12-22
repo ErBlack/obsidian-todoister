@@ -1,5 +1,6 @@
 import type { TodoistApi } from "@doist/todoist-api-typescript";
 import { type QueryClient, QueryObserver } from "@tanstack/query-core";
+import { retrySettingsQuery } from "./retry-settings-query.ts";
 
 const queryProjectListKey = () => ["projects"] as const;
 
@@ -13,5 +14,6 @@ export const queryProjectList = ({
 	new QueryObserver(queryClient, {
 		queryKey: queryProjectListKey(),
 		queryFn: () => todoistApi().getProjects(),
+		retry: retrySettingsQuery,
 		select: ({ results }) => results.map(({ id, name }) => ({ id, name })),
 	});
