@@ -1,3 +1,10 @@
+## [1.9.11](https://github.com/ErBlack/obsidian-todoister/compare/1.9.10...1.9.11) (2026-12-23)
+
+
+### Bug Fixes
+
+* prevent endless loading in settings ([ab23ab1](https://github.com/ErBlack/obsidian-todoister/commit/ab23ab13e7d458119c343dea37d7ce4ab5e040db))
+
 ## [1.9.10](https://github.com/ErBlack/obsidian-todoister/compare/1.9.9...1.9.10) (2026-05-24)
 
 
