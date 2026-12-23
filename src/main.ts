@@ -1,4 +1,3 @@
-import { type CurrentUser, TodoistApi } from "@doist/todoist-api-typescript";
 import type {
 	MutationObserver,
 	QueryClient,
@@ -9,6 +8,7 @@ import type {
 	PersistedClient,
 	Persister,
 } from "@tanstack/query-persist-client-core";
+import { type CurrentUser, TodoistApi } from "@todoist/sdk";
 import { MarkdownView, Notice, Plugin, type TFile } from "obsidian";
 import {
 	applyReplacementsToString,
@@ -61,8 +61,7 @@ interface ActiveFileCacheItemObsidian {
 }
 
 type ActiveFileCacheItem =
-	| ActiveFileCacheItemTodoist
-	| ActiveFileCacheItemObsidian;
+	ActiveFileCacheItemTodoist | ActiveFileCacheItemObsidian;
 
 function isObsidianCacheItem(
 	item: ActiveFileCacheItem,
@@ -88,10 +87,13 @@ export default class TodoisterPlugin extends Plugin {
 		return client;
 	};
 	oauthState?: string;
-	userInfoObserver?: Pick<QueryObserver<CurrentUser>, "subscribe" | "destroy">;
-	projectListObserver?: Pick<
+	userInfoObserver!: Pick<
+		QueryObserver<CurrentUser>,
+		"subscribe" | "destroy" | "getCurrentResult"
+	>;
+	projectListObserver!: Pick<
 		QueryObserver<{ id: string; name: string }[]>,
-		"subscribe" | "destroy"
+		"subscribe" | "destroy" | "getCurrentResult"
 	>;
 	oauthCallbackResolver?: (code: string) => void;
 	oauthCallbackRejector?: (error: Error) => void;
@@ -126,14 +128,7 @@ export default class TodoisterPlugin extends Plugin {
 		await this.#initQueryClient();
 		this.#initClient();
 
-		this.userInfoObserver = queryUserInfo({
-			queryClient: this.#queryClient,
-			todoistApi: this.#getTodoistClient,
-		});
-		this.projectListObserver = queryProjectList({
-			queryClient: this.#queryClient,
-			todoistApi: this.#getTodoistClient,
-		});
+		this.#initObservers();
 
 		this.addSettingTab(new TodoisterSettingTab(this.app, this));
 
@@ -188,6 +183,27 @@ export default class TodoisterPlugin extends Plugin {
 		this.userInfoObserver?.destroy();
 		this.projectListObserver?.destroy();
 		this.#queryClient?.clear();
+	}
+
+	resetAccount() {
+		this.oauthAccessToken = undefined;
+		this.todoistProjectId = "";
+		this.#clearActiveFileCache();
+		this.userInfoObserver.destroy();
+		this.projectListObserver.destroy();
+		this.#queryClient.clear();
+		this.#initObservers();
+	}
+
+	#initObservers() {
+		this.userInfoObserver = queryUserInfo({
+			queryClient: this.#queryClient,
+			todoistApi: this.#getTodoistClient,
+		});
+		this.projectListObserver = queryProjectList({
+			queryClient: this.#queryClient,
+			todoistApi: this.#getTodoistClient,
+		});
 	}
 
 	#saveData() {
@@ -524,7 +540,7 @@ export default class TodoisterPlugin extends Plugin {
 				editor.setCursor(cursor);
 			}
 
-			activeWindow.clearTimeout(this.#processContentChangeTimeout);
+			window.clearTimeout(this.#processContentChangeTimeout);
 		} else {
 			const modified = applyReplacementsToString(content, replacements);
 			if (content !== modified) {
@@ -573,9 +589,9 @@ export default class TodoisterPlugin extends Plugin {
 	};
 
 	#onEditorChange = () => {
-		activeWindow.clearTimeout(this.#processContentChangeTimeout);
+		window.clearTimeout(this.#processContentChangeTimeout);
 
-		this.#processContentChangeTimeout = activeWindow.setTimeout(() => {
+		this.#processContentChangeTimeout = window.setTimeout(() => {
 			if (!this.#pluginIsEnabled(this.app.workspace.getActiveFile())) return;
 			if (!this.#checkRequirements()) return;
 

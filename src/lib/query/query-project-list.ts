@@ -1,5 +1,5 @@
-import type { TodoistApi } from "@doist/todoist-api-typescript";
 import { type QueryClient, QueryObserver } from "@tanstack/query-core";
+import type { TodoistApi } from "@todoist/sdk";
 
 const queryProjectListKey = () => ["projects"] as const;
 

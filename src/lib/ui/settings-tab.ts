@@ -1,5 +1,16 @@
-import { getAuthStateParameter } from "@doist/todoist-api-typescript";
-import { type App, Notice, PluginSettingTab, Setting } from "obsidian";
+import type { QueryObserverResult } from "@tanstack/query-core";
+import {
+	type CurrentUser,
+	getAuthStateParameter,
+	TodoistRequestError,
+} from "@todoist/sdk";
+import {
+	type App,
+	Notice,
+	PluginSettingTab,
+	requireApiVersion,
+	Setting,
+} from "obsidian";
 import type TodoisterPlugin from "../../main.ts";
 import {
 	generateAuthUrl,
@@ -7,46 +18,105 @@ import {
 	revokeAccessToken,
 } from "../oauth.ts";
 
+interface SettingRow {
+	name: string;
+	desc: string;
+	render: (setting: Setting) => VoidFunction | undefined;
+}
+
 export class TodoisterSettingTab extends PluginSettingTab {
 	plugin: TodoisterPlugin;
-	#unsubscribeFromUserInfo?: VoidFunction;
-	#unsubscribeFromProjectList?: VoidFunction;
+	#cleanups: VoidFunction[] = [];
 
 	constructor(app: App, plugin: TodoisterPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
+	getSettingDefinitions(): SettingRow[] {
+		if (!this.plugin.oauthAccessToken) {
+			return [
+				{
+					name: "Todoist account",
+					desc: "Connect your Todoist account to sync todos",
+					render: this.#renderConnect,
+				},
+			];
+		}
+
+		return [
+			{
+				name: "Connected account",
+				desc: "Loading...",
+				render: this.#renderAccount,
+			},
+			{
+				name: "Project",
+				desc: "Select the Todoist project where tasks will be created",
+				render: this.#renderProject,
+			},
+		];
+	}
+
 	display() {
-		const { containerEl } = this;
+		this.#cleanup();
+		this.containerEl.empty();
 
-		containerEl.empty();
+		for (const { name, desc, render } of this.getSettingDefinitions()) {
+			const cleanup = render(
+				new Setting(this.containerEl).setName(name).setDesc(desc),
+			);
 
-		if (this.plugin.oauthAccessToken) {
-			this.#renderConnectedState(containerEl);
-		} else {
-			this.#renderDisconnectedState(containerEl);
+			if (cleanup) {
+				this.#cleanups.push(cleanup);
+			}
 		}
 	}
 
 	hide() {
-		this.#unsubscribe();
+		this.#cleanup();
 	}
 
-	#renderConnectedState(containerEl: HTMLElement) {
-		const setting = new Setting(containerEl)
-			.setName("Connected account")
-			.setDesc("Loading...");
+	#cleanup() {
+		for (const cleanup of this.#cleanups.splice(0)) {
+			cleanup();
+		}
+	}
 
-		this.#unsubscribeFromUserInfo = this.plugin.userInfoObserver?.subscribe(
-			({ status, data }) => {
-				if (status === "success" && data) {
-					setting.setDesc(`${data.fullName} (${data.email})`);
-				} else if (status === "error") {
-					this.plugin.oauthAccessToken = undefined;
-				}
-			},
-		);
+	#refresh() {
+		if (requireApiVersion("1.13.0")) {
+			this.update();
+		} else {
+			this.display();
+		}
+	}
+
+	#renderAccount = (setting: Setting) => {
+		const observer = this.plugin.userInfoObserver;
+		const showAccount = ({
+			status,
+			data,
+			error,
+		}: QueryObserverResult<CurrentUser>) => {
+			if (status === "success") {
+				setting.setDesc(`${data.fullName} (${data.email})`);
+			} else if (status === "error") {
+				setting.setDesc(`Failed to load account: ${error.message}`);
+			}
+		};
+
+		const unsubscribe = observer.subscribe((result) => {
+			showAccount(result);
+
+			if (
+				result.error instanceof TodoistRequestError &&
+				result.error.isAuthenticationError()
+			) {
+				this.plugin.oauthAccessToken = undefined;
+			}
+		});
+
+		showAccount(observer.getCurrentResult());
 
 		setting.addButton((button) =>
 			button.setButtonText("Disconnect").onClick(async () => {
@@ -56,73 +126,64 @@ export class TodoisterSettingTab extends PluginSettingTab {
 					await revokeAccessToken(token);
 				}
 
-				this.plugin.oauthAccessToken = undefined;
+				this.plugin.resetAccount();
 
-				this.display();
+				this.#refresh();
 			}),
 		);
 
-		new Setting(containerEl)
-			.setName("Project")
-			.setDesc("Select the Todoist project where tasks will be created")
-			.addDropdown((dropdown) => {
-				dropdown.setValue(this.plugin.todoistProjectId);
-				dropdown.addOption("", "Initializing...");
-				dropdown.setDisabled(true);
-				dropdown.onChange((value) => {
-					this.plugin.todoistProjectId = value;
-				});
-
-				this.#unsubscribeFromProjectList =
-					this.plugin.projectListObserver?.subscribe(({ status, data }) => {
-						if (status === "pending") {
-							dropdown.selectEl.empty();
-							dropdown.addOption("", "Loading projects...");
-							dropdown.setDisabled(true);
-						} else if (status === "success" && data) {
-							dropdown.selectEl.empty();
-							dropdown.addOption("", "–");
-
-							for (const { name, id } of data) {
-								dropdown.selectEl.createEl("option", {
-									value: id,
-									text: name,
-								});
-							}
-
-							dropdown.setValue(this.plugin.todoistProjectId);
-
-							dropdown.setDisabled(false);
-						} else if (status === "error") {
-							dropdown.selectEl.empty();
-							dropdown.addOption("", "Error loading projects");
-							dropdown.setDisabled(true);
-						}
-					});
-			});
-	}
-
-	#unsubscribe = () => {
-		if (this.#unsubscribeFromUserInfo) {
-			this.#unsubscribeFromUserInfo();
-			this.#unsubscribeFromUserInfo = undefined;
-		}
-		if (this.#unsubscribeFromProjectList) {
-			this.#unsubscribeFromProjectList();
-			this.#unsubscribeFromProjectList = undefined;
-		}
+		return unsubscribe;
 	};
 
-	#renderDisconnectedState(containerEl: HTMLElement) {
-		this.#unsubscribe();
+	#renderProject = (setting: Setting) => {
+		let unsubscribe: VoidFunction | undefined;
 
-		new Setting(containerEl)
-			.setName("Todoist account")
-			.setDesc("Connect your Todoist account to sync todos")
-			.addButton((button) =>
-				button.setButtonText("Connect").setCta().onClick(this.#handleConnect),
-			);
-	}
+		setting.addDropdown((dropdown) => {
+			dropdown.onChange((value) => {
+				this.plugin.todoistProjectId = value;
+			});
+
+			const observer = this.plugin.projectListObserver;
+			const showProjects = ({
+				status,
+				data,
+			}: QueryObserverResult<{ id: string; name: string }[]>) => {
+				if (status === "pending") {
+					dropdown.selectEl.empty();
+					dropdown.addOption("", "Loading projects...");
+					dropdown.setDisabled(true);
+				} else if (status === "success") {
+					dropdown.selectEl.empty();
+					dropdown.addOption("", "–");
+
+					for (const { name, id } of data) {
+						dropdown.addOption(id, name);
+					}
+
+					dropdown.setValue(this.plugin.todoistProjectId);
+					dropdown.setDisabled(false);
+				} else if (status === "error") {
+					dropdown.selectEl.empty();
+					dropdown.addOption("", "Error loading projects");
+					dropdown.setDisabled(true);
+				}
+			};
+
+			unsubscribe = observer.subscribe(showProjects);
+
+			showProjects(observer.getCurrentResult());
+		});
+
+		return unsubscribe;
+	};
+
+	#renderConnect = (setting: Setting) => {
+		setting.addButton((button) =>
+			button.setButtonText("Connect").setCta().onClick(this.#handleConnect),
+		);
+
+		return undefined;
+	};
 
 	#handleConnect = async () => {
 		try {
@@ -130,7 +191,7 @@ export class TodoisterSettingTab extends PluginSettingTab {
 
 			this.plugin.oauthState = state;
 
-			const timeoutId = activeWindow.setTimeout(() => {
+			const timeoutId = window.setTimeout(() => {
 				this.plugin.oauthCallbackRejector?.(
 					new Error("OAuth timeout - no response received"),
 				);
@@ -138,11 +199,11 @@ export class TodoisterSettingTab extends PluginSettingTab {
 
 			const code = await new Promise<string>((resolve, reject) => {
 				this.plugin.oauthCallbackResolver = (code: string) => {
-					activeWindow.clearTimeout(timeoutId);
+					window.clearTimeout(timeoutId);
 					resolve(code);
 				};
 				this.plugin.oauthCallbackRejector = (error: Error) => {
-					activeWindow.clearTimeout(timeoutId);
+					window.clearTimeout(timeoutId);
 					reject(error);
 				};
 
@@ -153,7 +214,7 @@ export class TodoisterSettingTab extends PluginSettingTab {
 
 			this.plugin.oauthAccessToken = accessToken;
 
-			this.display();
+			this.#refresh();
 
 			new Notice("Successfully connected to Todoist!");
 		} catch (error) {

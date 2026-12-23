@@ -6,7 +6,7 @@ const todoistUploadShimPlugin = {
 		const shimNamespace = "todoist-upload-shim";
 
 		build.onResolve({ filter: /multipart-upload\.js$/ }, (args) => {
-			if (args.importer.includes("@doist/todoist-sdk")) {
+			if (args.importer.includes("@todoist/sdk")) {
 				return { path: "todoist-upload-shim", namespace: shimNamespace };
 			}
 
