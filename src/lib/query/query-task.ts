@@ -1,5 +1,5 @@
-import type { Task, TodoistApi } from "@doist/todoist-api-typescript";
 import { type QueryClient, QueryObserver } from "@tanstack/query-core";
+import type { Task, TodoistApi } from "@todoist/sdk";
 import type { ObsidianTask } from "../task/obsidian-task.ts";
 
 export const queryTaskKey = (taskId: string) => ["task", taskId] as const;

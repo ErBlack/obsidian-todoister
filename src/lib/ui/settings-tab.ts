@@ -1,4 +1,4 @@
-import { getAuthStateParameter } from "@doist/todoist-api-typescript";
+import { getAuthStateParameter } from "@todoist/sdk";
 import { type App, Notice, PluginSettingTab, Setting } from "obsidian";
 import type TodoisterPlugin from "../../main.ts";
 import {

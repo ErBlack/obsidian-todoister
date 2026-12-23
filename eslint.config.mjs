@@ -13,7 +13,7 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ["manifest.json"],
+					allowDefaultProject: ["manifest.json", "eslint.config.mjs"],
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: [".json"],

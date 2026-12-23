@@ -1,5 +1,5 @@
-import type { CurrentUser, TodoistApi } from "@doist/todoist-api-typescript";
 import { type QueryClient, QueryObserver } from "@tanstack/query-core";
+import type { CurrentUser, TodoistApi } from "@todoist/sdk";
 
 const queryUserInfoKey = () => ["user"] as const;
 

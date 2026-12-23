@@ -1,7 +1,4 @@
-import type {
-	CustomFetch,
-	CustomFetchResponse,
-} from "@doist/todoist-api-typescript";
+import type { CustomFetch, CustomFetchResponse } from "@todoist/sdk";
 import { requestUrl } from "obsidian";
 
 export const obsidianFetchAdapter: CustomFetch = async (

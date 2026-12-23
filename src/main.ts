@@ -1,4 +1,3 @@
-import { type CurrentUser, TodoistApi } from "@doist/todoist-api-typescript";
 import type {
 	MutationObserver,
 	QueryClient,
@@ -9,6 +8,7 @@ import type {
 	PersistedClient,
 	Persister,
 } from "@tanstack/query-persist-client-core";
+import { type CurrentUser, TodoistApi } from "@todoist/sdk";
 import { MarkdownView, Notice, Plugin, type TFile } from "obsidian";
 import {
 	applyReplacementsToString,
@@ -61,8 +61,7 @@ interface ActiveFileCacheItemObsidian {
 }
 
 type ActiveFileCacheItem =
-	| ActiveFileCacheItemTodoist
-	| ActiveFileCacheItemObsidian;
+	ActiveFileCacheItemTodoist | ActiveFileCacheItemObsidian;
 
 function isObsidianCacheItem(
 	item: ActiveFileCacheItem,

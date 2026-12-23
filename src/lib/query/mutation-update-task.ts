@@ -1,5 +1,5 @@
-import type { TodoistApi } from "@doist/todoist-api-typescript";
 import { MutationObserver, type QueryClient } from "@tanstack/query-core";
+import type { TodoistApi } from "@todoist/sdk";
 import type { ObsidianTask } from "../task/obsidian-task.ts";
 import { queryTaskKey } from "./query-task.ts";
 

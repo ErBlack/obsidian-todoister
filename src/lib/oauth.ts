@@ -1,4 +1,4 @@
-import { getAuthToken, revokeToken } from "@doist/todoist-api-typescript";
+import { getAuthToken, revokeToken } from "@todoist/sdk";
 import { obsidianFetchAdapter } from "./obsidian-fetch-adapter.ts";
 
 const TODOIST_CLIENT_ID = "6bdd562b50494f838bc3ceafe1531f3d";

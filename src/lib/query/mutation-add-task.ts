@@ -1,5 +1,5 @@
-import type { TodoistApi } from "@doist/todoist-api-typescript";
 import { MutationObserver, type QueryClient } from "@tanstack/query-core";
+import type { TodoistApi } from "@todoist/sdk";
 import { queryTaskKey } from "./query-task.ts";
 
 const mutationAddTaskKey = (taskId: string) => ["add-task", taskId] as const;
