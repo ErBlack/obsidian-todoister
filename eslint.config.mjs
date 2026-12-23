@@ -1,6 +1,5 @@
 import { defineConfig } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
-import globals from "globals";
 
 export default defineConfig(
 	{
@@ -8,9 +7,6 @@ export default defineConfig(
 	},
 	{
 		languageOptions: {
-			globals: {
-				...globals.browser,
-			},
 			parserOptions: {
 				projectService: {
 					allowDefaultProject: ["manifest.json", "eslint.config.mjs"],
