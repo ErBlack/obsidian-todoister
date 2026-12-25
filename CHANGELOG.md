@@ -1,3 +1,10 @@
+## [1.9.12](https://github.com/ErBlack/obsidian-todoister/compare/1.9.11...1.9.12) (2026-12-25)
+
+
+### Bug Fixes
+
+* load all projects for project select ([814d82d](https://github.com/ErBlack/obsidian-todoister/commit/814d82dc11521cb5689d50dbf9391dcb7a55406d))
+
 ## [1.9.11](https://github.com/ErBlack/obsidian-todoister/compare/1.9.10...1.9.11) (2026-12-23)
 
 
